@@ -237,6 +237,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .line .qty{display:flex;align-items:center;gap:8px;font-weight:800}
   .line .qty b{min-width:20px;text-align:center}
   .line .st{width:78px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+  .line .icon-btn.del{width:34px;height:34px;flex:none}
+  .line .icon-btn.del svg{width:17px;height:17px}
+  #cuentaBar .btn{padding-left:12px;padding-right:12px;white-space:nowrap}
+  #cuentaBar .info{min-width:0;flex:1}
+  #cuentaBar .info b{white-space:nowrap}
+  #cuentaBar .info small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
   .total-row{display:flex;justify-content:space-between;font-size:20px;font-weight:800;margin:14px 0}
   label.f{display:block;font-size:13px;font-weight:800;color:var(--muted);margin:12px 0 6px}
   input.in,select.in{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-size:16px;font-weight:700}
@@ -617,6 +623,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <div class="orderbar" id="cuentaBar">
   <div class="info"><small id="cbCount">Cuenta vacía</small><b id="cbTotal">$0</b></div>
   <button class="btn ghost" id="btnVerCuenta">Ver cuenta</button>
+  <button class="btn ok" id="btnGuardarCta">Guardar</button>
   <button class="btn" id="btnCobrarMesa">Cobrar</button>
 </div>
 
@@ -1737,9 +1744,11 @@ function renderMesaView(){
   const n = itemsMesa(m).reduce((a, it) => a + it.cantidad, 0);
   $('#cuentaBar').classList.add('show');
   document.body.classList.add('con-pedido');
-  $('#cbCount').textContent = n ? 'Cuenta · ' + n + (n === 1 ? ' producto' : ' productos') : 'Cuenta vacía';
+  $('#cbCount').textContent = n ? (esCuenta(m) ? '' : 'Cuenta · ') + n + (n === 1 ? ' producto' : ' productos') : 'Cuenta vacía';
   $('#cbTotal').textContent = fmt(totalMesa(m));
   $('#btnCobrarMesa').disabled = !n;
+  $('#btnGuardarCta').style.display = esCuenta(m) ? '' : 'none';
+  $('#btnVerCuenta').textContent = esCuenta(m) ? 'Ver' : 'Ver cuenta';
 }
 function cuentaHtml(m, enSheet){
   const items = itemsMesa(m), oc = items.length > 0, ct = esCuenta(m);
@@ -1753,8 +1762,10 @@ function cuentaHtml(m, enSheet){
           <button class="icon-btn" data-mq="${k}" data-d="1" aria-label="Más">+</button>
         </div>
         <div class="st">${fmt(it.precio * it.cantidad)}</div>
+        <button class="icon-btn del" data-mdel="${k}" aria-label="Quitar ${esc(it.nombre)}">${ICON_TRASH}</button>
       </div>`; }).join('') + `<div class="total-row"><span>Total</span><span>${fmt(totalMesa(m))}</span></div>
-      <button class="btn block" data-ma="cobrar">Cobrar ${fmt(totalMesa(m))}</button>
+      ${ct ? `<div class="row2" style="margin-bottom:10px"><button class="btn ok" data-ma="guardar">Guardar cuenta</button><button class="btn" data-ma="cobrar">Cobrar ${fmt(totalMesa(m))}</button></div>`
+        : `<button class="btn block" data-ma="cobrar">Cobrar ${fmt(totalMesa(m))}</button>`}
       <div class="row2" style="margin-top:10px"><button class="btn ghost" data-ma="mover">${ct ? 'Pasar a otra cuenta' : 'Mover / juntar'}</button><button class="btn danger" data-ma="liberar">${ct ? 'Borrar cuenta' : 'Liberar'}</button></div>`
     : `<div class="empty" style="padding:18px 8px">Sin productos todavía.<br>Toca los productos para agregarlos a la cuenta.</div>
       ${ct ? '<button class="btn ghost block" data-ma="liberar">Borrar esta cuenta</button>' : ''}`}`;
@@ -1807,6 +1818,18 @@ async function accionCuenta(e){
   const id = S.mesaAbierta, m = S.mesas.find(x => x.id === id); if (!m) return;
   const per = e.target.closest('[data-per]');
   if (per){ await guardarMesaYa(id); await actualizarMesa(id, x => { x.personas = Math.max(0, (x.personas || 0) + Number(per.dataset.per)); }); return; }
+  const del = e.target.closest('[data-mdel]');
+  if (del){
+    const [pid, vid] = del.dataset.mdel.split('|');
+    const it = itemsMesa(m).find(i => claveSabor(i) === pid && String(i.tamanoId) === vid); if (!it) return;
+    await guardarMesaYa(id);
+    await actualizarMesa(id, x => {
+      x.items = (x.items || []).filter(i => !(claveSabor(i) === pid && String(i.tamanoId) === vid));
+      if (!x.items.length && !esCuenta(x)) limpiarMesa(x);
+    });
+    toast('Quitado: ' + (it.cantidad > 1 ? it.cantidad + '× ' : '') + it.nombre);
+    return;
+  }
   const q = e.target.closest('[data-mq]');
   if (q){
     const [pid, vid] = q.dataset.mq.split('|'), d = Number(q.dataset.d);
@@ -1825,6 +1848,11 @@ async function accionCuenta(e){
   await guardarMesaYa(id);
   if (a.dataset.ma === 'cobrar') return cobrarMesa(id);
   if (a.dataset.ma === 'editar') return editarCuenta(id);
+  if (a.dataset.ma === 'guardar'){
+    closeSheet(); irA('mesas');
+    toast('Cuenta de ' + m.nombre + ' guardada · debe ' + fmt(totalMesa(m)));
+    return;
+  }
   if (a.dataset.ma === 'mover') return esCuenta(m)
     ? elegirMesa('Pasar lo de ' + m.nombre + ' a…', destino => moverMesa(id, destino), id, 'cuentas')
     : elegirMesa('Mover ' + m.nombre + ' a…', destino => moverMesa(id, destino), id);
@@ -1847,6 +1875,12 @@ $('#btnVerCuenta').addEventListener('click', () => {
   openSheet('<h3>' + esc(esCuenta(m) ? nombreCuenta(m) : 'Cuenta de ' + m.nombre) + '</h3>' + cuentaHtml(m, true));
   S._cuentaSheet = true;
   $('#sheet').onclick = accionCuenta;
+});
+$('#btnGuardarCta').addEventListener('click', async () => {
+  const id = S.mesaAbierta, m = S.mesas.find(x => x.id === id); if (!m) return;
+  await guardarMesaYa(id);
+  irA('mesas');
+  toast('Cuenta de ' + m.nombre + ' guardada · debe ' + fmt(totalMesa(m)));
 });
 $('#btnCobrarMesa').addEventListener('click', async () => { const id = S.mesaAbierta; if (!id) return; await guardarMesaYa(id); cobrarMesa(id); });
 window.addEventListener('beforeunload', e => { if (hayPendientes()){ Object.keys(pendMesa).forEach(guardarMesaYa); e.preventDefault(); e.returnValue = ''; } });
