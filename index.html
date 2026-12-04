@@ -396,6 +396,43 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .leyenda{display:flex;gap:14px;font-size:12px;font-weight:700;color:var(--muted);margin:0 2px 10px}
   .leyenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
   .plano-box{position:relative}
+  .hoja-add{display:grid;grid-template-columns:1fr 170px auto;gap:8px;margin:0 0 10px}
+  .hoja-add .in{min-height:46px}
+  #hjNombre{font-size:16px;font-weight:700}
+  .hoja-wrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+  .hoja{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  .hoja th{position:sticky;top:0;background:var(--surface2);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  .hoja td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}
+  .hoja td + td, .hoja th + th{border-left:1px solid var(--line)}
+  .hoja tbody tr{cursor:pointer}
+  .hoja tbody tr:nth-child(even){background:color-mix(in srgb,var(--surface2) 45%,transparent)}
+  .hoja tbody tr:hover{background:color-mix(in srgb,var(--primary) 10%,var(--surface))}
+  .hoja .c{width:34px;text-align:center;color:var(--muted);font-weight:800;font-size:12px}
+  .hoja .r{text-align:right;white-space:nowrap}
+  .hoja .nom b{display:block;font-size:15px}
+  .hoja .nom small{display:block;color:var(--muted);font-size:12px;font-weight:700;margin-top:1px}
+  .hoja td.pid{color:var(--ink);font-size:13px;line-height:1.35}
+  .hoja .nom{width:26%}
+  .hoja th.r, .hoja td.tot{width:120px}
+  .hoja .pid i, .hoja .pid-m i{color:var(--muted)}
+  .hoja .pid-m{display:none}
+  .hoja .tot{font-weight:800;font-size:15px}
+  .hoja .acc{width:1%;white-space:nowrap}
+  .hoja .acc .btn + .btn{margin-left:6px}
+  .hoja tr.vieja .tot, .hoja .debe{color:var(--danger)}
+  .hoja tfoot td{font-weight:800;background:var(--surface2);border-bottom:none}
+  .hoja .vacio{text-align:center;color:var(--muted);padding:18px}
+  .mesa-pick button.cta{border-color:var(--primary)}
+  @media (max-width:640px){
+    .hoja-add{grid-template-columns:1fr auto}
+    .hoja-add #hjLugar{grid-column:1/-1;grid-row:2}
+    .hoja .pid{display:none}
+    .hoja .pid-m{display:block;font-size:12.5px;margin-top:4px;line-height:1.3}
+    .hoja td{padding:9px 7px}
+    .hoja .c{width:24px}
+    .hoja .acc .btn{padding:7px 9px;font-size:12px}
+    .hoja .acc .btn[data-hj="add"]{display:none}
+  }
   .credito{position:absolute;right:14px;bottom:10px;font-size:12px;font-weight:600;color:var(--muted);opacity:.75;pointer-events:none;white-space:nowrap;letter-spacing:.2px}
   .credito b{font-weight:800;color:var(--ink);opacity:.85}
   @media (max-width:560px){ .credito{font-size:10px;right:10px;bottom:7px} }
@@ -572,7 +609,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 <div class="orderbar" id="orderbar">
   <button class="icon-btn" id="btnClearOrder" aria-label="Vaciar pedido">×</button>
   <div class="info"><small id="obCount">0 productos</small><b id="obTotal">$0</b></div>
-  <button class="btn ghost" id="btnAMesa">A mesa</button>
+  <button class="btn ghost" id="btnAMesa">A cuenta</button>
   <button class="btn" id="btnCobrar">Cobrar</button>
 </div>
 
@@ -585,7 +622,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 <!-- Navegación -->
 <nav class="tabs">
-  <button class="on" data-view="mesas"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="5" rx="1.5"/><path d="M6 12v8M18 12v8M9 4h6"/></svg>Mesas</button>
+  <button class="on" data-view="mesas"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="5" rx="1.5"/><path d="M6 12v8M18 12v8M9 4h6"/></svg>Cuentas</button>
   <button data-view="caja"><svg viewBox="0 0 24 24"><path d="M7 3h10l-1.5 18h-7z"/><path d="M6 8h12M12 3l2-2"/></svg>Vender</button>
   <button data-view="cierre"><svg viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="10" rx="2"/><path d="M7 10V5h10v5M7 15h2M11 15h2M15 15h2"/></svg>Caja</button>
   <button data-view="gastos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Gastos</button>
@@ -991,7 +1028,7 @@ const S = {
   lineas: [], productos: [], tamanos: {}, ventas: [], cierres: [], gastos: [],
   rangoCierre: '30', faltaActualizar: false, v3: true, v4: true,
   mesas: [], inventario: [], movs: [], caja: null,
-  vistaMesas: Almacen.get('fi_vista_mesas', window.innerWidth < 640 ? 'lista' : 'plano'), editPlano: false, modoMesa: null,
+  vistaMesas: Almacen.get('fi_vista_mesas2', 'hoja'), editPlano: false, modoMesa: null,
   filtroCaja: { desde: '', hasta: '' },
   finModo: 'mes', finRef: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(),
   pedido: {},                 // { "productoId|varianteId": cantidad }
@@ -1287,11 +1324,11 @@ function renderOrderbar(){
   $('#obTotal').textContent = fmt(items.reduce((a, it) => a + it.precio * it.cantidad, 0));
   const mesa = S.modoMesa && S.mesas.find(m => m.id === S.modoMesa);
   $('#btnCobrar').textContent = mesa ? 'Agregar a ' + mesa.nombre : 'Cobrar';
-  $('#btnAMesa').style.display = mesa || !S.mesas.length ? 'none' : '';
+  $('#btnAMesa').style.display = mesa || necesitaV4() ? 'none' : '';
 }
 $('#btnClearOrder').addEventListener('click', () => { S.pedido = {}; render(); });
 $('#btnCobrar').addEventListener('click', () => S.modoMesa ? agregarPedidoAMesa(S.modoMesa) : abrirCobro());
-$('#btnAMesa').addEventListener('click', () => elegirMesa('Enviar el pedido a…', id => agregarPedidoAMesa(id)));
+$('#btnAMesa').addEventListener('click', () => elegirMesa('Enviar el pedido a…', id => agregarPedidoAMesa(id), null, 'todo'));
 
 function abrirCobro(){
   const items = pedidoItems();
@@ -1393,8 +1430,22 @@ const pendMesa = {}, tFlush = {}, guardandoMesa = {};
 const itemsMesa = m => pendMesa[m.id] ? juntarItems(copia(m.items || []), pendMesa[m.id]) : (m.items || []);
 const totalMesa = m => itemsMesa(m).reduce((a, it) => a + it.precio * it.cantidad, 0);
 const ocupada = m => itemsMesa(m).length > 0;
+/* Cuentas por persona ("hoja de cuentas"): se guardan en la misma tabla de mesas con forma = 'cuenta',
+   así no hay que cambiar la base de datos. No salen en el plano ni en la lista de mesas. */
+const esCuenta = m => m && m.forma === 'cuenta';
+const soloMesas = () => S.mesas.filter(m => !esCuenta(m));
+const cuentasAb = () => S.mesas.filter(esCuenta).sort((a, b) => String(a.abiertaEn || '').localeCompare(String(b.abiertaEn || '')) || a.nombre.localeCompare(b.nombre, 'es'));
+const sinTildes = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const resumenItems = m => itemsMesa(m).map(it => (it.cantidad > 1 ? it.cantidad + '× ' : '') + nombreItem(it)).join(', ');
+const nombreCuenta = m => esCuenta(m) ? 'Cuenta de ' + m.nombre : m.nombre;
+function desdeTxt(m){
+  if (!m.abiertaEn) return '';
+  const d = new Date(m.abiertaEn), hoy = keyDia(new Date());
+  return keyDia(d) === hoy ? hace(m.abiertaEn) : 'debe desde el ' + d.getDate() + ' de ' + MESES[d.getMonth()].toLowerCase();
+}
+const cuentaVieja = m => m.abiertaEn && keyDia(new Date(m.abiertaEn)) !== keyDia(new Date());
 const hayPendientes = () => Object.keys(pendMesa).length > 0 || Object.values(guardandoMesa).some(Boolean);
-const mesasOrden = () => [...S.mesas].sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+const mesasOrden = () => soloMesas().sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
 const hace = iso => { if (!iso) return ''; const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
   return min < 1 ? 'hace un momento' : min < 60 ? 'hace ' + min + ' min' : 'hace ' + Math.floor(min / 60) + ' h ' + (min % 60) + ' min'; };
 const necesitaV4 = () => NUBE && !S.v4;
@@ -1408,18 +1459,22 @@ function tarjetaMesa(m, enPlano){
   </button>`;
 }
 function renderMesas(){
-  const ocup = S.mesas.filter(ocupada), totOc = ocup.reduce((a, m) => a + totalMesa(m), 0);
+  const ocup = soloMesas().filter(ocupada), totOc = ocup.reduce((a, m) => a + totalMesa(m), 0);
+  const hoja = !S.editPlano && S.vistaMesas === 'hoja';
   const plano = S.editPlano || S.vistaMesas === 'plano';
-  $('#mesasTop').innerHTML = (!S.caja && !S.editPlano ? bannerCaja('operar las mesas') : '') + `
-    <div class="mesas-bar"><h2>${S.editPlano ? 'Editando plano' : 'Mesas'}</h2>
+  const cts = cuentasAb(), totCt = cts.reduce((a, m) => a + totalMesa(m), 0);
+  $('#mesasTop').innerHTML = (!S.caja && !S.editPlano ? bannerCaja(hoja ? 'abrir y cobrar cuentas' : 'operar las mesas') : '') + `
+    <div class="mesas-bar"><h2>${S.editPlano ? 'Editando plano' : hoja ? 'Cuentas' : 'Mesas'}</h2>
       ${S.editPlano ? `<button class="btn sm" data-m="nueva">+ Mesa</button><button class="btn sm ok" data-m="listo">Listo</button>`
-        : `<div class="seg"><button data-m="plano" class="${plano ? 'on' : ''}">Plano</button><button data-m="lista" class="${plano ? '' : 'on'}">Lista</button></div>
-           <button class="btn sm ghost" data-m="editar">Editar mesas</button>`}
+        : `<div class="seg"><button data-m="hoja" class="${hoja ? 'on' : ''}">Cuentas</button><button data-m="plano" class="${!hoja && plano ? 'on' : ''}">Plano</button><button data-m="lista" class="${!hoja && !plano ? 'on' : ''}">Lista</button></div>
+           ${hoja ? '' : '<button class="btn sm ghost" data-m="editar">Editar mesas</button>'}`}
     </div>
     ${S.editPlano ? '<p class="mesa-hint" style="margin:0 2px 10px">Arrastra las mesas para acomodarlas. Toca una para cambiarle el nombre, las sillas o eliminarla.</p>'
+      : hoja ? `<div class="leyenda"><span>${cts.length} ${cts.length === 1 ? 'cuenta abierta' : 'cuentas abiertas'}</span>${cts.length ? `<span style="margin-left:auto;color:var(--ink)">${fmt(totCt)} por cobrar</span>` : ''}</div>`
       : `<div class="leyenda"><span><i style="background:var(--libre)"></i>Libre</span><span><i style="background:var(--ocup)"></i>Ocupada · ${ocup.length}</span>${ocup.length ? `<span style="margin-left:auto;color:var(--ink)">${fmt(totOc)} en mesas</span>` : ''}</div>`}`;
-  if (necesitaV4()){ $('#mesasBody').innerHTML = '<div class="empty">Para usar las mesas falta actualizar la base de datos (mira el aviso de arriba).</div>'; return; }
-  if (!S.mesas.length){
+  if (necesitaV4()){ $('#mesasBody').innerHTML = '<div class="empty">Para usar las mesas y las cuentas falta actualizar la base de datos (mira el aviso de arriba).</div>'; return; }
+  if (hoja) return renderHoja();
+  if (!soloMesas().length){
     $('#mesasBody').innerHTML = `<div class="card"><div class="empty" style="padding:18px 8px">Todavía no hay mesas.<br><br>
       <button class="btn" data-m="ejemplo">Crear 6 mesas</button> <button class="btn ghost" data-m="nueva">+ Una mesa</button></div></div>`;
     return;
@@ -1439,20 +1494,107 @@ function renderMesas(){
     </div></div><div class="credito">Created by computer engineer <b>Alejandro Arbelaez</b></div></div>
     ${S.editPlano ? '' : '<p class="mesa-hint">Toca una mesa para ver su cuenta, agregar productos o cobrar.</p>'}`;
 }
-window.addEventListener('resize', () => { if (vista === 'mesas') renderMesas(); });
+window.addEventListener('resize', () => { if (vista === 'mesas' && S.vistaMesas !== 'hoja') renderMesas(); });
+
+/* ---------- Hoja de cuentas: una fila por persona, rápida como una hoja de Excel ---------- */
+function renderHoja(){
+  const body = $('#mesasBody');
+  if (!body.querySelector('#hojaForm')){
+    body.innerHTML = `<div class="hoja-add" id="hojaForm">
+        <input class="in" id="hjNombre" placeholder="Nombre de quien pide (o búscalo)" autocomplete="off" enterkeyhint="go" maxlength="30">
+        <select class="in" id="hjLugar"></select>
+        <button class="btn" id="hjAbrir">Abrir cuenta</button>
+      </div>
+      <div id="hojaTabla"></div>
+      <div class="plano-box"><div class="credito" style="position:static;text-align:right;margin-top:10px">Created by computer engineer <b>Alejandro Arbelaez</b></div></div>`;
+  }
+  const sel = $('#hjLugar'), lugarAct = sel.value;
+  sel.innerHTML = '<option value="">Lugar (opcional)</option>' + mesasOrden().map(m => `<option ${m.nombre === lugarAct ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('');
+  const filtro = sinTildes($('#hjNombre').value);
+  const todas = cuentasAb(), cts = filtro ? todas.filter(m => sinTildes(m.nombre).includes(filtro)) : todas;
+  $('#hjAbrir').textContent = filtro && todas.some(m => sinTildes(m.nombre) === filtro) ? 'Abrir la de ' + $('#hjNombre').value.trim() : 'Abrir cuenta';
+  if (!todas.length){
+    $('#hojaTabla').innerHTML = `<div class="card"><div class="empty" style="padding:16px 8px">No hay cuentas abiertas.<br>Escribe el nombre de quien pide y toca <b>Abrir cuenta</b>.<br>Cada persona paga lo suyo.</div></div>`;
+    return;
+  }
+  const tot = cts.reduce((a, m) => a + totalMesa(m), 0);
+  $('#hojaTabla').innerHTML = `<div class="hoja-wrap ${S.caja ? '' : 'bloqueado'}"><table class="hoja">
+    <thead><tr><th class="c">#</th><th>Nombre</th><th class="pid">Pidió</th><th class="r">Debe</th><th class="acc"></th></tr></thead>
+    <tbody>${cts.length ? cts.map((m, i) => { const r = resumenItems(m), vieja = cuentaVieja(m); return `
+      <tr data-cta="${m.id}" class="${vieja ? 'vieja' : ''}">
+        <td class="c">${i + 1}</td>
+        <td class="nom"><b>${esc(m.nombre)}</b><small>${m.nota ? esc(m.nota) + ' · ' : ''}<span class="${vieja ? 'debe' : ''}">${desdeTxt(m)}</span></small>
+          <div class="pid-m">${r || '<i>Sin productos</i>'}</div></td>
+        <td class="pid">${r || '<i>Sin productos</i>'}</td>
+        <td class="r tot">${fmt(totalMesa(m))}</td>
+        <td class="acc"><button class="btn sm ghost" data-hj="add">+ Agregar</button><button class="btn sm" data-hj="cobrar" ${ocupada(m) ? '' : 'disabled'}>Cobrar</button></td>
+      </tr>`; }).join('') : `<tr><td colspan="5" class="vacio">Nadie con ese nombre. Toca <b>Abrir cuenta</b> para crearla.</td></tr>`}</tbody>
+    <tfoot><tr><td></td><td>${filtro ? 'Total de la búsqueda' : 'Total por cobrar'}</td><td class="pid"></td><td class="r">${fmt(tot)}</td><td class="acc"></td></tr></tfoot>
+  </table></div>
+  <p class="mesa-hint">Toca una fila para ver la cuenta, agregar productos o cobrar. Las cuentas de días anteriores salen en rojo.</p>`;
+}
+async function abrirCuentaHoja(){
+  if (necesitaV4()) return toast('Falta actualizar la base de datos (ver aviso)');
+  if (!S.caja){ toast('Primero abre la caja'); return abrirCajaSheet(); }
+  const nombre = $('#hjNombre').value.trim().replace(/\s+/g, ' ');
+  if (!nombre){ $('#hjNombre').focus(); return toast('Escribe el nombre de quien pide'); }
+  const ya = cuentasAb().find(m => sinTildes(m.nombre) === sinTildes(nombre));
+  const lugar = $('#hjLugar').value || '';
+  $('#hjNombre').value = ''; $('#hjLugar').value = '';
+  if (ya) return entrarMesa(ya.id);
+  const c = { id: uid(), nombre: nombre[0].toUpperCase() + nombre.slice(1), forma: 'cuenta', x: 0, y: 0, sillas: 1, orden: 0,
+    items: [], personas: 1, abiertaEn: new Date().toISOString(), nota: lugar, actualizado: new Date().toISOString() };
+  S.mesas.push(c);
+  entrarMesa(c.id);
+  if (await guardar(DB.upsertMesa(c))) toast('Cuenta de ' + c.nombre + ' abierta: toca lo que pidió');
+}
+async function borrarCuenta(id){
+  delete pendMesa[id];
+  S.mesas = S.mesas.filter(x => x.id !== id);
+  if (S.mesaAbierta === id) S.mesaAbierta = null;
+  render();
+  return guardar(DB.deleteMesa(id));
+}
+function editarCuenta(id){
+  const m = S.mesas.find(x => x.id === id); if (!m) return;
+  openSheet(`<h3>Editar cuenta</h3>
+    <label class="f">Nombre</label><input class="in" id="ecNombre" value="${esc(m.nombre)}" maxlength="30">
+    <label class="f">Lugar (opcional)</label><select class="in" id="ecLugar"><option value="">Sin lugar</option>${mesasOrden().map(x => `<option ${x.nombre === m.nota ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
+    <div class="row2"><button class="btn ghost" id="ecCancel">Cancelar</button><button class="btn" id="ecSave">Guardar</button></div>`);
+  $('#sheet').onclick = async e => {
+    if (e.target.id === 'ecCancel') return closeSheet();
+    if (e.target.id !== 'ecSave') return;
+    const nombre = $('#ecNombre').value.trim().replace(/\s+/g, ' ');
+    if (!nombre) return toast('Escribe el nombre');
+    if (cuentasAb().some(x => x.id !== id && sinTildes(x.nombre) === sinTildes(nombre))) return toast('Ya hay una cuenta abierta de ' + nombre);
+    const lugar = $('#ecLugar').value;
+    closeSheet();
+    if (await actualizarMesa(id, x => { x.nombre = nombre; x.nota = lugar; })) toast('Cuenta guardada');
+  };
+}
+$('#mesasBody').addEventListener('input', e => { if (e.target.id === 'hjNombre') renderHoja(); });
+$('#mesasBody').addEventListener('keydown', e => { if (e.target.id === 'hjNombre' && e.key === 'Enter'){ e.preventDefault(); abrirCuentaHoja(); } });
 
 $('#mesasTop').addEventListener('click', e => {
   const b = e.target.closest('[data-m]'); if (!b) return;
   accionMesas(b.dataset.m);
 });
 $('#mesasBody').addEventListener('click', e => {
+  if (e.target.id === 'hjAbrir') return abrirCuentaHoja();
+  const row = e.target.closest('[data-cta]');
+  if (row){
+    if (!S.caja){ toast('Primero abre la caja'); return abrirCajaSheet(); }
+    const hj = e.target.closest('[data-hj]');
+    if (hj && hj.dataset.hj === 'cobrar') return cobrarMesa(row.dataset.cta);
+    return entrarMesa(row.dataset.cta);
+  }
   const b = e.target.closest('[data-m]'); if (b) return accionMesas(b.dataset.m);
   const m = e.target.closest('[data-mesa]'); if (!m || S.editPlano) return;
   if (!S.caja){ toast('Primero abre la caja'); return abrirCajaSheet(); }
   entrarMesa(m.dataset.mesa);
 });
 async function accionMesas(a){
-  if (a === 'plano' || a === 'lista'){ S.vistaMesas = a; Almacen.set('fi_vista_mesas', a); return renderMesas(); }
+  if (a === 'plano' || a === 'lista' || a === 'hoja'){ S.vistaMesas = a; Almacen.set('fi_vista_mesas2', a); return renderMesas(); }
   if (a === 'editar'){ S.editPlano = true; return renderMesas(); }
   if (a === 'listo'){ S.editPlano = false; return renderMesas(); }
   if (a === 'nueva') return editarMesa(null);
@@ -1528,14 +1670,30 @@ async function agregarPedidoAMesa(id){
   if (!m) return;
   S.pedido = {}; S.modoMesa = null;
   irA('mesas');
-  toast('Agregado a ' + m.nombre);
+  toast('Agregado a ' + nombreCuenta(m).replace('Cuenta de', 'la cuenta de'));
 }
-function elegirMesa(titulo, alElegir, excluir){
-  const lista = mesasOrden().filter(m => m.id !== excluir);
-  if (!lista.length) return toast('No hay otras mesas');
-  openSheet(`<h3>${esc(titulo)}</h3><p class="sub">Verde: libre · naranja: con cuenta abierta</p>
-    <div class="mesa-pick">${lista.map(m => `<button data-pick="${m.id}" class="${ocupada(m) ? 'ocup' : ''}">${esc(m.nombre)}<small>${ocupada(m) ? fmt(totalMesa(m)) : 'Libre'} · ${m.personas || 0}/${m.sillas}</small></button>`).join('')}</div>`);
-  $('#sheet').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) alElegir(b.dataset.pick); };
+function elegirMesa(titulo, alElegir, excluir, cuales = 'mesas'){
+  const mesas = cuales === 'cuentas' ? [] : mesasOrden().filter(m => m.id !== excluir);
+  const cts = cuales === 'mesas' ? [] : cuentasAb().filter(m => m.id !== excluir);
+  const nueva = cuales === 'todo';
+  if (!mesas.length && !cts.length && !nueva) return toast(cuales === 'cuentas' ? 'No hay otras cuentas abiertas' : 'No hay otras mesas');
+  openSheet(`<h3>${esc(titulo)}</h3>
+    ${nueva ? `<div class="hoja-add" style="margin:4px 0 10px"><input class="in" id="pkNombre" placeholder="Cuenta nueva: nombre" maxlength="30" autocomplete="off" enterkeyhint="go"><button class="btn" id="pkNueva">Crear</button></div>` : ''}
+    ${cts.length ? `<p class="sub" style="margin:6px 0">Cuentas abiertas</p>
+      <div class="mesa-pick">${cts.map(m => `<button data-pick="${m.id}" class="ocup cta">${esc(m.nombre)}<small>${fmt(totalMesa(m))}${m.nota ? ' · ' + esc(m.nota) : ''}</small></button>`).join('')}</div>` : ''}
+    ${mesas.length ? `<p class="sub" style="margin:${cts.length || nueva ? '14px' : '6px'} 0 6px">Mesas · verde: libre · naranja: con cuenta abierta</p>
+      <div class="mesa-pick">${mesas.map(m => `<button data-pick="${m.id}" class="${ocupada(m) ? 'ocup' : ''}">${esc(m.nombre)}<small>${ocupada(m) ? fmt(totalMesa(m)) : 'Libre'} · ${m.personas || 0}/${m.sillas}</small></button>`).join('')}</div>` : ''}`);
+  const crear = async () => {
+    const nombre = ($('#pkNombre').value || '').trim().replace(/\s+/g, ' ');
+    if (!nombre) return toast('Escribe el nombre');
+    const ya = cuentasAb().find(m => sinTildes(m.nombre) === sinTildes(nombre));
+    if (ya) return alElegir(ya.id);
+    const c = { id: uid(), nombre: nombre[0].toUpperCase() + nombre.slice(1), forma: 'cuenta', x: 0, y: 0, sillas: 1, orden: 0, items: [], personas: 1, abiertaEn: new Date().toISOString(), nota: '', actualizado: new Date().toISOString() };
+    S.mesas.push(c);
+    if (await guardar(DB.upsertMesa(c))) alElegir(c.id);
+  };
+  $('#sheet').onclick = e => { if (e.target.id === 'pkNueva') return crear(); const b = e.target.closest('[data-pick]'); if (b) alElegir(b.dataset.pick); };
+  if (nueva) $('#pkNombre').onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); crear(); } };
 }
 
 /* ---------- Pantalla de una mesa: productos a la izquierda, cuenta a la derecha ---------- */
@@ -1550,13 +1708,13 @@ const cantEnMesa = (m, pid, vid) => itemsMesa(m).filter(it => vid == null ? idsD
 function renderMesaView(){
   const m = S.mesas.find(x => x.id === S.mesaAbierta);
   if (!m){ S.mesaAbierta = null; return irA('mesas'); }
-  const oc = ocupada(m);
+  const oc = ocupada(m), ct = esCuenta(m);
   $('#mesaTop').innerHTML = (!S.caja ? bannerCaja('cobrar o agregar productos') : '') + `
     <div class="mesa-top">
-      <button class="icon-btn" data-ma="volver" aria-label="Volver a las mesas">‹</button>
-      <div><h2>${esc(m.nombre)}</h2><small>${oc ? 'Abierta ' + hace(m.abiertaEn) : 'Libre · toca un producto'}</small></div>
-      <div class="stepper" title="Personas">${ICON_PERS.replace('<svg', '<svg style="width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2"')}
-        <button class="icon-btn" data-per="-1" aria-label="Menos personas">−</button><b>${m.personas || 0}</b><button class="icon-btn" data-per="1" aria-label="Más personas">+</button></div>
+      <button class="icon-btn" data-ma="volver" aria-label="Volver">‹</button>
+      <div><h2>${esc(nombreCuenta(m))}</h2><small>${ct ? (m.nota ? esc(m.nota) + ' · ' : '') + (oc ? 'Abierta ' + desdeTxt(m) : 'Toca lo que pidió') : oc ? 'Abierta ' + hace(m.abiertaEn) : 'Libre · toca un producto'}</small></div>
+      ${ct ? `<button class="btn sm ghost" data-ma="editar">Editar</button>` : `<div class="stepper" title="Personas">${ICON_PERS.replace('<svg', '<svg style="width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2"')}
+        <button class="icon-btn" data-per="-1" aria-label="Menos personas">−</button><b>${m.personas || 0}</b><button class="icon-btn" data-per="1" aria-label="Más personas">+</button></div>`}
     </div>`;
   segLineas('#lineaMesa', S.linea);
   const lista = S.productos.filter(p => p.activo && p.linea === S.linea);
@@ -1574,7 +1732,7 @@ function renderMesaView(){
     </button>`;
   }).join('') : '<div class="empty" style="grid-column:1/-1">No hay productos en esta categoría.</div>';
   $('#mesaCuenta').innerHTML = cuentaHtml(m);
-  if (S._cuentaSheet && $('#sheetBg').classList.contains('show')) $('#sheet').innerHTML = '<h3>Cuenta de ' + esc(m.nombre) + '</h3>' + cuentaHtml(m, true);
+  if (S._cuentaSheet && $('#sheetBg').classList.contains('show')) $('#sheet').innerHTML = '<h3>' + esc(esCuenta(m) ? nombreCuenta(m) : 'Cuenta de ' + m.nombre) + '</h3>' + cuentaHtml(m, true);
   // Barra inferior en el celular
   const n = itemsMesa(m).reduce((a, it) => a + it.cantidad, 0);
   $('#cuentaBar').classList.add('show');
@@ -1584,8 +1742,8 @@ function renderMesaView(){
   $('#btnCobrarMesa').disabled = !n;
 }
 function cuentaHtml(m, enSheet){
-  const items = itemsMesa(m), oc = items.length > 0;
-  return `${enSheet ? '' : `<h3>Cuenta</h3><p class="sub">${m.sillas} sillas · ${m.personas || 0} ${m.personas === 1 ? 'persona' : 'personas'}</p>`}
+  const items = itemsMesa(m), oc = items.length > 0, ct = esCuenta(m);
+  return `${enSheet ? '' : `<h3>${ct ? esc(nombreCuenta(m)) : 'Cuenta'}</h3><p class="sub">${ct ? (m.nota ? esc(m.nota) + ' · ' : '') + 'cuenta por persona' : m.sillas + ' sillas · ' + (m.personas || 0) + ' ' + (m.personas === 1 ? 'persona' : 'personas')}</p>`}
     ${oc ? items.map(it => { const k = claveSabor(it) + '|' + it.tamanoId; return `
       <div class="line">
         <div class="nm">${nombreItem(it)}<small>${esc(unoDe(it.linea))} · ${fmt(it.precio)}</small></div>
@@ -1597,8 +1755,9 @@ function cuentaHtml(m, enSheet){
         <div class="st">${fmt(it.precio * it.cantidad)}</div>
       </div>`; }).join('') + `<div class="total-row"><span>Total</span><span>${fmt(totalMesa(m))}</span></div>
       <button class="btn block" data-ma="cobrar">Cobrar ${fmt(totalMesa(m))}</button>
-      <div class="row2" style="margin-top:10px"><button class="btn ghost" data-ma="mover">Mover / juntar</button><button class="btn danger" data-ma="liberar">Liberar</button></div>`
-    : '<div class="empty" style="padding:18px 8px">Sin productos todavía.<br>Toca los productos para agregarlos a la cuenta.</div>'}`;
+      <div class="row2" style="margin-top:10px"><button class="btn ghost" data-ma="mover">${ct ? 'Pasar a otra cuenta' : 'Mover / juntar'}</button><button class="btn danger" data-ma="liberar">${ct ? 'Borrar cuenta' : 'Liberar'}</button></div>`
+    : `<div class="empty" style="padding:18px 8px">Sin productos todavía.<br>Toca los productos para agregarlos a la cuenta.</div>
+      ${ct ? '<button class="btn ghost block" data-ma="liberar">Borrar esta cuenta</button>' : ''}`}`;
 }
 
 // Tocar un producto lo suma a la cuenta de una vez. Se guarda en la nube un instante después
@@ -1657,7 +1816,7 @@ async function accionCuenta(e){
       const it = (x.items || []).find(i => claveSabor(i) === pid && String(i.tamanoId) === vid); if (!it) return;
       it.cantidad += d;
       x.items = x.items.filter(i => i.cantidad > 0);
-      if (!x.items.length) limpiarMesa(x);
+      if (!x.items.length && !esCuenta(x)) limpiarMesa(x);
     });
     return;
   }
@@ -1665,7 +1824,16 @@ async function accionCuenta(e){
   if (a.dataset.ma === 'volver') return irA('mesas');
   await guardarMesaYa(id);
   if (a.dataset.ma === 'cobrar') return cobrarMesa(id);
-  if (a.dataset.ma === 'mover') return elegirMesa('Mover ' + m.nombre + ' a…', destino => moverMesa(id, destino), id);
+  if (a.dataset.ma === 'editar') return editarCuenta(id);
+  if (a.dataset.ma === 'mover') return esCuenta(m)
+    ? elegirMesa('Pasar lo de ' + m.nombre + ' a…', destino => moverMesa(id, destino), id, 'cuentas')
+    : elegirMesa('Mover ' + m.nombre + ' a…', destino => moverMesa(id, destino), id);
+  if (a.dataset.ma === 'liberar' && esCuenta(m)){
+    if (ocupada(m) && !await confirmar(`¿Borrar la cuenta de ${m.nombre}? Se pierden ${fmt(totalMesa(m))} sin cobrar.`, 'Borrar')) return;
+    closeSheet(); irA('mesas');
+    if (await borrarCuenta(id)) toast('Cuenta de ' + m.nombre + ' borrada');
+    return;
+  }
   if (a.dataset.ma === 'liberar'){
     if (!await confirmar(`¿Liberar ${m.nombre}? Se borra la cuenta de ${fmt(totalMesa(m))} sin cobrarla.`, 'Liberar')) return;
     closeSheet();
@@ -1676,7 +1844,7 @@ $('#mesaTop').addEventListener('click', accionCuenta);
 $('#mesaCuenta').addEventListener('click', accionCuenta);
 $('#btnVerCuenta').addEventListener('click', () => {
   const m = S.mesas.find(x => x.id === S.mesaAbierta); if (!m) return;
-  openSheet('<h3>Cuenta de ' + esc(m.nombre) + '</h3>' + cuentaHtml(m, true));
+  openSheet('<h3>' + esc(esCuenta(m) ? nombreCuenta(m) : 'Cuenta de ' + m.nombre) + '</h3>' + cuentaHtml(m, true));
   S._cuentaSheet = true;
   $('#sheet').onclick = accionCuenta;
 });
@@ -1691,23 +1859,24 @@ async function moverMesa(origen, destino){
   b.items = juntarItems(b.items || [], a.items || []);
   b.personas = (b.personas || 0) + (a.personas || 0);
   b.abiertaEn = [a.abiertaEn, b.abiertaEn].filter(Boolean).sort()[0] || new Date().toISOString();
-  limpiarMesa(a);
+  const quitar = esCuenta(a);
+  if (quitar){ S.mesas = S.mesas.filter(x => x.id !== a.id); delete pendMesa[a.id]; } else limpiarMesa(a);
   a.actualizado = b.actualizado = new Date().toISOString();
   closeSheet();
   if (vista === 'mesa') irA('mesas'); else render();
-  if (await guardar(Promise.all([DB.upsertMesa(b), DB.upsertMesa(a)]))) toast('Cuenta pasada a ' + b.nombre);
+  if (await guardar(Promise.all([DB.upsertMesa(b), quitar ? DB.deleteMesa(a.id) : DB.upsertMesa(a)]))) toast('Cuenta pasada a ' + nombreCuenta(b));
 }
 function cobrarMesa(id, metodo = 'Efectivo'){
   const m = S.mesas.find(x => x.id === id); if (!m) return;
   if (!ocupada(m)) return toast('La cuenta está vacía');
   openSheet(`
-    <h3>Cobrar ${esc(m.nombre)}</h3>
-    <p class="sub">${(m.items || []).reduce((a, it) => a + it.cantidad, 0)} productos · ${m.personas || 0} personas</p>
+    <h3>Cobrar ${esc(esCuenta(m) ? 'a ' + m.nombre : m.nombre)}</h3>
+    <p class="sub">${(m.items || []).reduce((a, it) => a + it.cantidad, 0)} productos${esCuenta(m) ? (m.nota ? ' · ' + esc(m.nota) : '') : ' · ' + (m.personas || 0) + ' personas'}</p>
     ${(m.items || []).map(it => `<div class="kv"><span>${it.cantidad}× ${esc(it.nombre)} ${esc(varTxt(it))}</span><span>${fmt(it.precio * it.cantidad)}</span></div>`).join('')}
     ${htmlPago(metodo, totalMesa(m))}
     <div class="total-row"><span>Total</span><span>${fmt(totalMesa(m))}</span></div>
     <button class="btn block" id="mConfirmar">Registrar venta</button>
-    <button class="btn ghost block" id="mVolver" style="margin-top:8px">Volver a la mesa</button>`);
+    <button class="btn ghost block" id="mVolver" style="margin-top:8px">${esCuenta(m) ? 'Volver' : 'Volver a la mesa'}</button>`);
   conectarPago(totalMesa(m));
   $('#sheet').onclick = async e => {
     const c = e.target.closest('[data-m]'); if (c) return cobrarMesa(id, c.dataset.m);
@@ -1720,17 +1889,17 @@ function cobrarMesa(id, metodo = 'Efectivo'){
     const f = await refrescarMesa(id);
     if (!f || !ocupada(f)){ closeSheet(); render(); return toast('Esa cuenta ya se cobró o se liberó'); }
     if (totalMesa(f) !== antes){ toast('La cuenta cambió desde otro celular. Revísala'); return cobrarMesa(id, metodo); }
-    const { venta, enNube } = await crearVenta(f.items, pago, { mesa: f.nombre });
+    const { venta, enNube } = await crearVenta(f.items, pago, { mesa: esCuenta(f) ? f.nombre + (f.nota ? ' (' + f.nota + ')' : '') : f.nombre });
     S.mixEf = '';
     closeSheet();
-    await actualizarMesa(id, limpiarMesa);
+    if (esCuenta(f)) await borrarCuenta(id); else await actualizarMesa(id, limpiarMesa);
     if (vista === 'mesa') irA('mesas');
-    toast(enNube === false ? 'Sin internet: venta guardada en el celular' : f.nombre + ' cobrada · ' + fmt(venta.total));
+    toast(enNube === false ? 'Sin internet: venta guardada en el celular' : (esCuenta(f) ? 'Cuenta de ' + f.nombre + ' cobrada' : f.nombre + ' cobrada') + ' · ' + fmt(venta.total));
   };
 }
 function editarMesa(id){
   if (necesitaV4()) return toast('Falta actualizar la base de datos (ver aviso)');
-  const m = id ? S.mesas.find(x => x.id === id) : { nombre: 'Mesa ' + (S.mesas.length + 1), sillas: 4, forma: 'cuadrada' };
+  const m = id ? S.mesas.find(x => x.id === id) : { nombre: 'Mesa ' + (soloMesas().length + 1), sillas: 4, forma: 'cuadrada' };
   if (!m) return;
   let forma = m.forma || 'cuadrada';
   openSheet(`
@@ -1761,18 +1930,18 @@ function editarMesa(id){
     const nombre = $('#meNombre').value.trim(), sillas = Math.round(Number($('#meSillas').value));
     if (!nombre) return toast('Escribe el nombre');
     if (!(sillas >= 1)) return toast('Escribe cuántas sillas tiene');
-    if (S.mesas.some(x => x.id !== id && x.nombre.toLowerCase() === nombre.toLowerCase())) return toast('Ya existe una mesa con ese nombre');
+    if (soloMesas().some(x => x.id !== id && x.nombre.toLowerCase() === nombre.toLowerCase())) return toast('Ya existe una mesa con ese nombre');
     closeSheet();
     if (id){ if (await actualizarMesa(id, x => { x.nombre = nombre; x.sillas = sillas; x.forma = forma; })) toast('Mesa guardada'); return; }
     const p = lugarLibre();
-    const nueva = { id: uid(), nombre, sillas, forma, x: p.x, y: p.y, orden: Math.max(0, ...S.mesas.map(x => x.orden || 0)) + 1, items: [], personas: 0, abiertaEn: null, nota: '' };
+    const nueva = { id: uid(), nombre, sillas, forma, x: p.x, y: p.y, orden: Math.max(0, ...soloMesas().map(x => x.orden || 0)) + 1, items: [], personas: 0, abiertaEn: null, nota: '' };
     S.mesas.push(nueva); render();
     if (await guardar(DB.upsertMesa(nueva))) toast('Mesa creada');
   };
 }
 // Busca un espacio del plano donde no choque con otra mesa
 function lugarLibre(){
-  const choca = (x, y) => S.mesas.some(m => x < m.x + MESA_W + 20 && x + MESA_W + 20 > m.x && y < m.y + MESA_H + 20 && y + MESA_H + 20 > m.y);
+  const choca = (x, y) => soloMesas().some(m => x < m.x + MESA_W + 20 && x + MESA_W + 20 > m.x && y < m.y + MESA_H + 20 && y + MESA_H + 20 > m.y);
   for (let y = 40; y < 4000; y += 140) for (let x = 40; x <= 840; x += 200) if (!choca(x, y)) return { x, y };
   return { x: 40, y: 40 };
 }
@@ -2874,8 +3043,8 @@ function renderCierre(){
       ${r.pedidos ? `<h3 style="margin-top:14px">Por categoría</h3>
         ${ordenarLineas(Object.keys(r.porLinea)).map(l => `<div class="kv"><span>${esc(nombreLinea(l))} · ${r.unidadesLinea[l]} u</span><span>${fmt(r.porLinea[l])}</span></div>`).join('')}` : ''}
     </div>
-    ${mesasAb.length ? `<div class="warn">Hay ${mesasAb.length} ${mesasAb.length === 1 ? 'mesa' : 'mesas'} con cuenta abierta (${fmt(mesasAb.reduce((a, m) => a + totalMesa(m), 0))}): ${mesasAb.map(m => esc(m.nombre)).join(', ')}.
-      Cóbralas antes de cerrar; si cierras igual, quedan para la próxima caja.</div>` : ''}
+    ${mesasAb.length ? `<div class="warn">Hay ${mesasAb.length} ${mesasAb.length === 1 ? 'cuenta abierta' : 'cuentas abiertas'} (${fmt(mesasAb.reduce((a, m) => a + totalMesa(m), 0))}): ${mesasAb.map(m => esc(m.nombre)).join(', ')}.
+      Cóbralas antes de cerrar; si cierras igual, quedan pendientes para la próxima caja.</div>` : ''}
     <div class="card" id="cuadre">
       <h3>Cuadre de efectivo</h3>
       <div class="kv" style="margin-top:8px"><span>Monto inicial</span><span>${fmt(c.base)}</span></div>
