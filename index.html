@@ -336,6 +336,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .gasto .d small{display:block;color:var(--muted);font-weight:600;font-size:12px}
   .gasto .m{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
   .mix{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px}
+  /* Cobro: elegir qué productos paga */
+  .paga-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 4px;font-weight:800;font-size:14px}
+  .paga-h small{color:var(--muted);font-weight:700;font-size:12px;margin-left:4px}
+  .pline{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer;opacity:.5;-webkit-tap-highlight-color:transparent}
+  .pline.on{opacity:1}
+  .pline .ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-weight:900;font-size:15px;flex:none;color:var(--primary-ink)}
+  .pline.on .ck{background:var(--primary);border-color:var(--primary)}
+  .pline .nm{flex:1;font-weight:700;font-size:14px;min-width:0}
+  .pline .nm small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+  .pline .qty{display:flex;align-items:center;gap:6px;font-weight:800}
+  .pline .qty .icon-btn{width:34px;height:34px;font-size:18px}
+  .pline .qty b{min-width:18px;text-align:center}
+  .pline .st{width:76px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
   .in.ro{display:flex;align-items:center;min-height:48px;background:var(--surface);color:var(--muted)}
   .tipo-cta{display:block;width:100%;text-align:left;border:2px dashed var(--primary);background:color-mix(in srgb,var(--primary) 8%,var(--surface));color:var(--ink);border-radius:14px;padding:12px 14px;margin:4px 0 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted)}
   .tipo-cta b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
@@ -1945,35 +1958,73 @@ async function moverMesa(origen, destino){
   if (vista === 'mesa') irA('mesas'); else render();
   if (await guardar(Promise.all([DB.upsertMesa(b), quitar ? DB.deleteMesa(a.id) : DB.upsertMesa(a)]))) toast('Cuenta pasada a ' + nombreCuenta(b));
 }
-function cobrarMesa(id, metodo = 'Efectivo'){
+// Cobrar una cuenta: se puede pagar todo o solo algunos productos (el resto queda debiendo)
+const claveIt = it => claveSabor(it) + '|' + it.tamanoId + '|' + it.precio;
+function cobrarMesa(id, metodo = 'Efectivo', sel = null){
   const m = S.mesas.find(x => x.id === id); if (!m) return;
   if (!ocupada(m)) return toast('La cuenta está vacía');
+  const items = m.items || [];
+  if (!sel){ sel = {}; items.forEach(it => { sel[claveIt(it)] = it.cantidad; }); }
+  const qDe = it => Math.max(0, Math.min(sel[claveIt(it)] || 0, it.cantidad));
+  const paga = items.map(it => ({ ...it, cantidad: qDe(it) })).filter(it => it.cantidad > 0);
+  const total = paga.reduce((a, it) => a + it.precio * it.cantidad, 0), deuda = totalMesa(m);
+  const todo = items.every(it => qDe(it) === it.cantidad);
+  const nTot = items.reduce((a, it) => a + it.cantidad, 0), nSel = paga.reduce((a, it) => a + it.cantidad, 0);
+  const scroll = $('#sheet').scrollTop, abierta = $('#sheetBg').classList.contains('show');
   openSheet(`
     <h3>Cobrar ${esc(esCuenta(m) ? 'a ' + m.nombre : m.nombre)}</h3>
-    <p class="sub">${(m.items || []).reduce((a, it) => a + it.cantidad, 0)} productos${esCuenta(m) ? (m.nota ? ' · ' + esc(m.nota) : '') : ' · ' + (m.personas || 0) + ' personas'}</p>
-    ${(m.items || []).map(it => `<div class="kv"><span>${it.cantidad}× ${esc(it.nombre)} ${esc(varTxt(it))}</span><span>${fmt(it.precio * it.cantidad)}</span></div>`).join('')}
-    ${htmlPago(metodo, totalMesa(m))}
-    <div class="total-row"><span>Total</span><span>${fmt(totalMesa(m))}</span></div>
-    <button class="btn block" id="mConfirmar">Registrar venta</button>
+    <p class="sub">${nTot} productos${esCuenta(m) ? (m.nota ? ' · ' + esc(m.nota) : '') : ' · ' + (m.personas || 0) + ' personas'}</p>
+    <div class="paga-h"><span>¿Qué va a pagar? <small>${todo ? 'Todo' : nSel + ' de ' + nTot}</small></span>
+      <span><button class="btn sm ghost" data-pt="todo">Todo</button> <button class="btn sm ghost" data-pt="nada">Nada</button></span></div>
+    ${items.map(it => { const k = claveIt(it), q = qDe(it); return `
+      <div class="pline ${q ? 'on' : ''}" data-pk="${esc(k)}">
+        <span class="ck">${q ? '✓' : ''}</span>
+        <div class="nm">${esc(it.nombre)} ${esc(varTxt(it))}<small>${fmt(it.precio)}${it.cantidad > 1 ? ' c/u · pidió ' + it.cantidad : ''}</small></div>
+        ${it.cantidad > 1 ? `<div class="qty"><button class="icon-btn" data-pq="${esc(k)}" data-d="-1" aria-label="Menos">−</button><b>${q}</b><button class="icon-btn" data-pq="${esc(k)}" data-d="1" aria-label="Más">+</button></div>` : ''}
+        <div class="st">${fmt(it.precio * q)}</div>
+      </div>`; }).join('')}
+    ${total ? htmlPago(metodo, total) : ''}
+    <div class="total-row"><span>${todo ? 'Total' : 'Paga ahora'}</span><span>${fmt(total)}</span></div>
+    ${todo ? '' : `<p class="sub" style="margin:-4px 0 10px;text-align:right">Queda debiendo <b>${fmt(deuda - total)}</b> en la cuenta</p>`}
+    <button class="btn block" id="mConfirmar" ${total ? '' : 'disabled'}>${!total ? 'Elige qué va a pagar' : todo ? 'Registrar venta' : 'Cobrar ' + fmt(total) + ' · el resto queda'}</button>
     <button class="btn ghost block" id="mVolver" style="margin-top:8px">${esCuenta(m) ? 'Volver' : 'Volver a la mesa'}</button>`);
-  conectarPago(totalMesa(m));
+  if (abierta) $('#sheet').scrollTop = scroll;
+  if (total) conectarPago(total);
+  const otraVez = (met = metodo) => cobrarMesa(id, met, sel);
   $('#sheet').onclick = async e => {
-    const c = e.target.closest('[data-m]'); if (c) return cobrarMesa(id, c.dataset.m);
+    const c = e.target.closest('[data-m]'); if (c) return otraVez(c.dataset.m);
+    const t = e.target.closest('[data-pt]');
+    if (t){ items.forEach(it => { sel[claveIt(it)] = t.dataset.pt === 'todo' ? it.cantidad : 0; }); return otraVez(); }
+    const pq = e.target.closest('[data-pq]');
+    if (pq){ const it = items.find(x => claveIt(x) === pq.dataset.pq); if (it) sel[pq.dataset.pq] = Math.max(0, Math.min(it.cantidad, qDe(it) + Number(pq.dataset.d))); return otraVez(); }
+    const pk = e.target.closest('[data-pk]');
+    if (pk){ const it = items.find(x => claveIt(x) === pk.dataset.pk); if (it) sel[pk.dataset.pk] = qDe(it) ? 0 : it.cantidad; return otraVez(); }
     if (e.target.id === 'mVolver') return closeSheet();
-    if (e.target.id !== 'mConfirmar') return;
+    if (e.target.id !== 'mConfirmar' || !total) return;
     if (!S.caja){ closeSheet(); toast('Primero abre la caja'); return abrirCajaSheet(); }
-    const pago = leerPago(metodo, totalMesa(m)); if (!pago) return;
+    const pago = leerPago(metodo, total); if (!pago) return;
     e.target.disabled = true;
-    const antes = totalMesa(m);
     const f = await refrescarMesa(id);
     if (!f || !ocupada(f)){ closeSheet(); render(); return toast('Esa cuenta ya se cobró o se liberó'); }
-    if (totalMesa(f) !== antes){ toast('La cuenta cambió desde otro celular. Revísala'); return cobrarMesa(id, metodo); }
-    const { venta, enNube } = await crearVenta(f.items, pago, { mesa: esCuenta(f) ? f.nombre + (f.nota ? ' (' + f.nota + ')' : '') : f.nombre });
+    if (totalMesa(f) !== deuda){ toast('La cuenta cambió desde otro celular. Revísala'); return cobrarMesa(id, metodo); }
+    const nombreVenta = esCuenta(f) ? f.nombre + (f.nota ? ' (' + f.nota + ')' : '') : f.nombre;
     S.mixEf = '';
+    if (todo){
+      const { venta, enNube } = await crearVenta(f.items, pago, { mesa: nombreVenta });
+      closeSheet();
+      if (esCuenta(f)) await borrarCuenta(id); else await actualizarMesa(id, limpiarMesa);
+      if (vista === 'mesa') irA('mesas');
+      return toast(enNube === false ? 'Sin internet: venta guardada en el celular' : (esCuenta(f) ? 'Cuenta de ' + f.nombre + ' cobrada' : f.nombre + ' cobrada') + ' · ' + fmt(venta.total));
+    }
+    // Pago parcial: se registra la venta de lo que pagó y se descuenta de la cuenta
+    const { venta, enNube } = await crearVenta(paga, pago, { mesa: nombreVenta });
     closeSheet();
-    if (esCuenta(f)) await borrarCuenta(id); else await actualizarMesa(id, limpiarMesa);
-    if (vista === 'mesa') irA('mesas');
-    toast(enNube === false ? 'Sin internet: venta guardada en el celular' : (esCuenta(f) ? 'Cuenta de ' + f.nombre + ' cobrada' : f.nombre + ' cobrada') + ' · ' + fmt(venta.total));
+    const r = await actualizarMesa(id, x => {
+      x.items = (x.items || []).map(it => ({ ...it, cantidad: it.cantidad - (sel[claveIt(it)] || 0) })).filter(it => it.cantidad > 0);
+      if (!x.items.length){ if (esCuenta(x)) x.items = []; else limpiarMesa(x); }
+    });
+    if (!r) return toast('Se registró el pago, pero no se pudo descontar de la cuenta. Revisa la conexión');
+    toast((enNube === false ? 'Sin internet: pago guardado en el celular' : 'Pagó ' + fmt(venta.total)) + ' · queda debiendo ' + fmt(totalMesa(r)));
   };
 }
 function editarMesa(id){
