@@ -96,6 +96,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .seg.big button{padding:11px 6px;font-size:15px;border-radius:11px}
   .seg.big button.on{background:var(--c,var(--primary));color:var(--on-c);box-shadow:none}
 
+  /* ===== Buscador de productos ===== */
+  .buscador{position:relative;margin-bottom:10px}
+  .buscador input{width:100%;padding:12px 44px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;font-weight:700;-webkit-appearance:none;appearance:none}
+  .buscador input::placeholder{color:var(--muted);font-weight:600}
+  .buscador input:focus{outline:none;border-color:var(--primary)}
+  .buscador input::-webkit-search-cancel-button{display:none}
+  .buscador > svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2.4;stroke-linecap:round;pointer-events:none}
+  .buscador .x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;border-radius:10px;background:var(--surface2);color:var(--ink);font-size:20px;font-weight:800;display:none;place-items:center}
+  .buscador.con .x{display:grid}
+  .busca-info{grid-column:1/-1;color:var(--muted);font-size:13px;font-weight:700;margin:-2px 0 2px}
   /* ===== Selector de categorías ===== */
   .lchips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin-bottom:6px;scrollbar-width:none}
   .lchips::-webkit-scrollbar{display:none}
@@ -543,6 +553,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div id="mesaTop"></div>
     <div class="mesa-pos">
       <div>
+        <div class="buscador" id="buscaMesaB"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="buscaMesa" placeholder="Buscar en todos los productos…" autocomplete="off" enterkeyhint="search" aria-label="Buscar producto"><button class="x" type="button" aria-label="Borrar búsqueda">×</button></div>
         <div class="lchips" id="lineaMesa"></div>
         <div class="grid" id="mesaGrid"></div>
       </div>
@@ -553,6 +564,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   <!-- ===================== VENDER ===================== -->
   <section class="view" id="v-caja">
     <div id="vendTop"></div>
+    <div class="buscador" id="buscaCajaB"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="buscaCaja" placeholder="Buscar en todos los productos…" autocomplete="off" enterkeyhint="search" aria-label="Buscar producto"><button class="x" type="button" aria-label="Borrar búsqueda">×</button></div>
     <div class="lchips" id="lineaCaja"></div>
     <div class="grid" id="prodGrid"></div>
   </section>
@@ -962,6 +974,15 @@ const lineaIds = () => lineasOrden().map(l => l.id);
 const lineasActivas = () => lineasOrden().filter(l => l.activo !== false);
 const nombreLinea = l => LINEAS[l]?.nombre || (l === 'granizado' ? 'Granizados' : l === 'frappe' ? 'Frappés' : l || 'Otros');
 const unoDe = l => LINEAS[l]?.uno || nombreLinea(l);
+// Buscador: sin tildes ni mayúsculas; con texto busca en TODAS las categorías visibles
+function productosParaVender(){
+  const q = sinTildes(S.busca).trim();
+  if (!q) return S.productos.filter(p => p.activo && p.linea === S.linea);
+  const vis = new Set(lineasActivas().map(l => l.id)), pal = q.split(/\s+/);
+  return S.productos.filter(p => p.activo && vis.has(p.linea))
+    .filter(p => { const t = sinTildes(p.nombre + ' ' + nombreLinea(p.linea) + ' ' + unoDe(p.linea)); return pal.every(w => t.includes(w)); })
+    .sort((a, b) => sinTildes(a.nombre).indexOf(pal[0]) - sinTildes(b.nombre).indexOf(pal[0]) || a.nombre.localeCompare(b.nombre));
+}
 const esPorTamano = l => (LINEAS[l]?.tipo || 'tamanos') === 'tamanos';
 
 const METODOS = ['Efectivo', 'Transferencia'];
@@ -1041,6 +1062,7 @@ const S = {
   pedido: {},                 // { "productoId|varianteId": cantidad }
   linea: 'granizado',         // categoría elegida en la Caja
   lineaProd: 'granizado',     // categoría elegida en Productos
+  busca: '',                  // texto del buscador de productos (Mesa y Vender)
   lineaStats: 'todos',        // filtro en Estadísticas
   rango: '7', metodo: 'Efectivo', rankBy: 'u', editColor: COLORES[0]
 };
@@ -1136,10 +1158,27 @@ function segLineas(id, actual, opts = {}){
   const on = el.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+// Buscador de productos (Mesa y Vender)
+function sincBuscador(id){
+  const inp = $('#' + id); if (!inp) return;
+  if (inp.value !== (S.busca || '')) inp.value = S.busca || '';
+  $('#' + id + 'B').classList.toggle('con', !!S.busca);
+}
+[['buscaMesa', () => renderMesaView(), '#mesaGrid'], ['buscaCaja', () => renderCaja(), '#prodGrid']].forEach(([id, pintar, grid]) => {
+  const inp = $('#' + id), caja = $('#' + id + 'B');
+  inp.addEventListener('input', () => { S.busca = inp.value; pintar(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Escape'){ S.busca = ''; pintar(); }
+    if (e.key === 'Enter'){ e.preventDefault(); const p = $(grid).querySelectorAll('.prod'); if (p.length === 1){ inp.blur(); p[0].click(); } else inp.blur(); }
+  });
+  caja.querySelector('.x').addEventListener('click', () => { S.busca = ''; pintar(); inp.focus(); });
+});
+
 /* ================= NAVEGACIÓN ================= */
 let vista = 'mesas';
 function irA(v){
   if (vista === 'mesa' && v !== 'mesa' && S.mesaAbierta){ guardarMesaYa(S.mesaAbierta); S.mesaAbierta = null; }
+  if (v !== vista) S.busca = '';
   vista = v;
   const tab = ['fin', 'hist', 'prods'].includes(v) ? 'mas' : v === 'mesa' ? 'mesas' : v;
   document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x.dataset.view === tab));
@@ -1212,9 +1251,10 @@ function renderCaja(){
   if (S.modoMesa && !mesa) S.modoMesa = null;
   $('#vendTop').innerHTML = (!S.caja ? bannerCaja('poder vender') : '')
     + (mesa ? `<div class="vend-mesa"><span>Agregando productos a <b>${esc(mesa.nombre)}</b></span><button class="btn sm ghost" id="btnCancelMesa">Cancelar</button></div>` : '');
-  segLineas('#lineaCaja', S.linea);
+  sincBuscador('buscaCaja');
+  segLineas('#lineaCaja', S.busca ? '' : S.linea);
   const L = LINEAS[S.linea];
-  const lista = S.productos.filter(p => p.activo && p.linea === S.linea);
+  const lista = productosParaVender();
   $('#prodGrid').classList.toggle('bloqueado', !S.caja);
   $('#prodGrid').innerHTML = lista.length ? lista.map(p => {
     const vs = variantesDe(p);
@@ -1230,14 +1270,16 @@ function renderCaja(){
       <div class="p">${precioTxt}</div>
       ${st ? `<span class="stock ${st.cls}">${st.n <= 0 ? 'Agotado' : 'Quedan ' + st.n}</span>` : ''}
     </button>`;
-  }).join('') : `<div class="empty" style="grid-column:1/-1">${L ? 'No hay productos en ' + esc(L.nombre) + '.' : 'No hay categorías visibles.'} Agrégalos en Más → Productos.</div>`;
+  }).join('') : S.busca ? `<div class="empty" style="grid-column:1/-1">No hay productos que coincidan con “${esc(S.busca.trim())}”.</div>`
+    : `<div class="empty" style="grid-column:1/-1">${L ? 'No hay productos en ' + esc(L.nombre) + '.' : 'No hay categorías visibles.'} Agrégalos en Más → Productos.</div>`;
+  if (S.busca && lista.length) $('#prodGrid').insertAdjacentHTML('afterbegin', `<div class="busca-info">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} en todas las categorías</div>`);
 }
 $('#vendTop').addEventListener('click', e => {
   if (e.target.id === 'btnCancelMesa'){ S.modoMesa = null; S.pedido = {}; irA('mesas'); }
 });
 $('#lineaCaja').addEventListener('click', e => {
   const b = e.target.closest('[data-l]'); if (!b) return;
-  S.linea = b.dataset.l; renderCaja();
+  S.linea = b.dataset.l; S.busca = ''; renderCaja();
 });
 $('#prodGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-add]'); if (!b) return;
@@ -1723,8 +1765,9 @@ function renderMesaView(){
       ${ct ? `<button class="btn sm ghost" data-ma="editar">Editar</button>` : `<div class="stepper" title="Personas">${ICON_PERS.replace('<svg', '<svg style="width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2"')}
         <button class="icon-btn" data-per="-1" aria-label="Menos personas">−</button><b>${m.personas || 0}</b><button class="icon-btn" data-per="1" aria-label="Más personas">+</button></div>`}
     </div>`;
-  segLineas('#lineaMesa', S.linea);
-  const lista = S.productos.filter(p => p.activo && p.linea === S.linea);
+  sincBuscador('buscaMesa');
+  segLineas('#lineaMesa', S.busca ? '' : S.linea);
+  const lista = productosParaVender();
   $('#mesaGrid').classList.toggle('bloqueado', !S.caja);
   $('#mesaGrid').innerHTML = lista.length ? lista.map(p => {
     const vs = variantesDe(p);
@@ -1737,7 +1780,9 @@ function renderMesaView(){
       <div class="p">${precioTxt}</div>
       ${st ? `<span class="stock ${st.cls}">${st.n <= 0 ? 'Agotado' : 'Quedan ' + st.n}</span>` : ''}
     </button>`;
-  }).join('') : '<div class="empty" style="grid-column:1/-1">No hay productos en esta categoría.</div>';
+  }).join('') : S.busca ? `<div class="empty" style="grid-column:1/-1">No hay productos que coincidan con “${esc(S.busca.trim())}”.</div>`
+    : '<div class="empty" style="grid-column:1/-1">No hay productos en esta categoría.</div>';
+  if (S.busca && lista.length) $('#mesaGrid').insertAdjacentHTML('afterbegin', `<div class="busca-info">${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'} en todas las categorías</div>`);
   $('#mesaCuenta').innerHTML = cuentaHtml(m);
   if (S._cuentaSheet && $('#sheetBg').classList.contains('show')) $('#sheet').innerHTML = '<h3>' + esc(esCuenta(m) ? nombreCuenta(m) : 'Cuenta de ' + m.nombre) + '</h3>' + cuentaHtml(m, true);
   // Barra inferior en el celular
@@ -1804,7 +1849,7 @@ async function guardarMesaYa(id){
 
 $('#lineaMesa').addEventListener('click', e => {
   const b = e.target.closest('[data-l]'); if (!b) return;
-  S.linea = b.dataset.l; renderMesaView();
+  S.linea = b.dataset.l; S.busca = ''; renderMesaView();
 });
 $('#mesaGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-padd]'); if (!b) return;
