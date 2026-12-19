@@ -425,6 +425,41 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .leyenda{display:flex;gap:14px;font-size:12px;font-weight:700;color:var(--muted);margin:0 2px 10px}
   .leyenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
   .plano-box{position:relative}
+  .rapido-btn{margin-left:auto;margin-right:8px;display:flex;align-items:center;gap:6px;border:2px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);color:#fff;border-radius:12px;padding:7px 12px;font:inherit;font-size:13px;font-weight:800;white-space:nowrap}
+  .rapido-btn svg{width:17px;height:17px;fill:#ffd84d;stroke:none}
+  .rapido-btn.on{background:#fff;color:var(--primary);border-color:#fff}
+  .rapido-btn.on svg{fill:#f5a000}
+  .rapido-btn + .hoy-pill{margin-left:0}
+  .rp-form{padding:12px 14px}
+  .rp-row{display:flex;gap:10px;align-items:flex-end}
+  .rp-desc{flex:1;min-width:0}
+  .rp-val{width:170px;flex:none;position:relative}
+  .rp-f .in{min-height:48px;font-size:17px}
+  .rp-val small{position:absolute;right:10px;top:4px;font-size:12px;font-weight:800;color:var(--primary)}
+  .rp-chips{margin:10px 0 0;padding-bottom:2px}
+  .rp-chips .chip{padding:7px 11px;font-size:13px}
+  .rp-pie{margin-top:10px;align-items:center;justify-content:space-between}
+  .rp-pago{flex:1;max-width:340px}
+  .rp-pago button{flex:1;padding:11px 8px;font-size:15px}
+  .rp-pago button.on{background:var(--primary);color:var(--primary-ink)}
+  #rpGuardar{padding:13px 22px;font-size:16px}
+  .rp-hoja td{font-size:14px}
+  .rp-hoja .rp-hora, .rp-hoja .rp-fecha{white-space:nowrap;color:var(--muted);font-weight:700;font-size:13px}
+  .rp-pg{display:inline-block;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--libre) 18%,transparent);color:var(--libre)}
+  .rp-pg.t{background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
+  .rp-hoja .icon-btn.del{width:34px;height:34px}
+  .rp-hoja .icon-btn.del svg{width:16px;height:16px}
+  @media (max-width:640px){
+    .rapido-btn span{display:none}
+    .rapido-btn{padding:7px 9px}
+    .rp-row{flex-wrap:wrap}
+    .rp-val{width:100%}
+    .rp-pie{flex-wrap:nowrap}
+    .rp-hoja .rp-fecha, .rp-hoja .acc, .rp-hoja .c, .rp-enter{display:none}
+    .rp-pago button{padding:11px 4px;font-size:14px}
+    #rpGuardar{padding:13px 18px}
+    .rp-hoja td, .rp-hoja th{padding:8px 6px}
+  }
   .hoja-add{display:grid;grid-template-columns:1fr 170px auto;gap:8px;margin:0 0 10px}
   .hoja-add .in{min-height:46px}
   #hjNombre{font-size:16px;font-weight:700}
@@ -550,6 +585,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <h1>Frío Intenso</h1>
     <small>Granizados y Frappé</small>
   </div>
+  <button class="rapido-btn" id="btnRapido" aria-label="Modo rápido"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Modo rápido</span></button>
   <button class="hoy-pill" id="hoyPill">Hoy<b id="hoyTotal">$0</b></button>
 </header>
 
@@ -612,6 +648,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     <div id="cierreActual"></div>
     <div id="cierreLista"></div>
     <div id="cierreStats"></div>
+  </section>
+
+  <!-- ===================== MODO RÁPIDO (hoja tipo Excel) ===================== -->
+  <section class="view" id="v-rapido">
+    <div id="rapTop"></div>
+    <div id="rapForm"></div>
+    <div id="rapTabla"></div>
   </section>
 
   <!-- ===================== GASTOS (registro del día) ===================== -->
@@ -985,8 +1028,9 @@ const indexarLineas = () => { LINEAS = Object.fromEntries(S.lineas.map(l => [l.i
 const lineasOrden = () => [...S.lineas].sort((a, b) => (a.orden || 0) - (b.orden || 0));
 const lineaIds = () => lineasOrden().map(l => l.id);
 const lineasActivas = () => lineasOrden().filter(l => l.activo !== false);
-const nombreLinea = l => LINEAS[l]?.nombre || (l === 'granizado' ? 'Granizados' : l === 'frappe' ? 'Frappés' : l || 'Otros');
-const unoDe = l => LINEAS[l]?.uno || nombreLinea(l);
+const LINEA_RAPIDA = 'rapido';   // ventas del modo rápido: cuentan en caja y finanzas, no en las gráficas
+const nombreLinea = l => l === LINEA_RAPIDA ? 'Modo rápido' : LINEAS[l]?.nombre || (l === 'granizado' ? 'Granizados' : l === 'frappe' ? 'Frappés' : l || 'Otros');
+const unoDe = l => l === LINEA_RAPIDA ? 'Rápido' : LINEAS[l]?.uno || nombreLinea(l);
 // Buscador: sin tildes ni mayúsculas; con texto busca en TODAS las categorías visibles
 function productosParaVender(){
   const q = sinTildes(S.busca).trim();
@@ -996,7 +1040,7 @@ function productosParaVender(){
     .filter(p => { const t = sinTildes(p.nombre + ' ' + nombreLinea(p.linea) + ' ' + unoDe(p.linea)); return pal.every(w => t.includes(w)); })
     .sort((a, b) => sinTildes(a.nombre).indexOf(pal[0]) - sinTildes(b.nombre).indexOf(pal[0]) || a.nombre.localeCompare(b.nombre));
 }
-const esPorTamano = l => (LINEAS[l]?.tipo || 'tamanos') === 'tamanos';
+const esPorTamano = l => l !== LINEA_RAPIDA && (LINEAS[l]?.tipo || 'tamanos') === 'tamanos';
 
 const METODOS = ['Efectivo', 'Transferencia'];
 // Pago mixto: se guarda en el mismo campo "metodo", legible en Supabase y en el CSV:
@@ -1197,11 +1241,13 @@ function irA(v){
   document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x.dataset.view === tab));
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'v-' + v));
   document.body.classList.toggle('vista-mesas', v === 'mesas' || v === 'mesa');
+  $('#btnRapido').classList.toggle('on', v === 'rapido');
   window.scrollTo(0, 0);
   render();
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => b.dataset.view === 'mas' ? abrirMas() : irA(b.dataset.view)));
 $('#hoyPill').addEventListener('click', () => irA('cierre'));
+$('#btnRapido').addEventListener('click', () => irA(vista === 'rapido' ? 'mesas' : 'rapido'));
 function abrirMas(){
   openSheet(`<h3>Más opciones</h3><p class="sub">Reportes, historial y configuración</p>
     <div class="mas-menu">
@@ -1223,6 +1269,7 @@ function render(){
   if (vista === 'stats') renderStats();
   if (vista === 'cierre') renderCierre();
   if (vista === 'gastos') renderGastos();
+  if (vista === 'rapido') renderRapido();
   if (vista === 'inv') renderInv();
   if (vista === 'fin') renderFin();
   if (vista === 'hist') renderHist();
@@ -2375,7 +2422,7 @@ function calcular(){
   let ingresos = 0, unidades = 0, pedidos = 0;
 
   vRango.forEach(v => {
-    const its = v.items.filter(it => incluye(it.linea)); if (!its.length) return;
+    const its = v.items.filter(it => it.linea !== LINEA_RAPIDA && incluye(it.linea)); if (!its.length) return;
     const f = new Date(v.fecha), k = keyDia(f);
     pedidos++;
     its.forEach(it => {
@@ -2639,7 +2686,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', (
 /* ===================================================================
    HISTORIAL
    =================================================================== */
-const textoItem = it => `${it.cantidad}× ${esPorTamano(it.linea) ? esc(unoDe(it.linea)) + ' ' : ''}${esc(it.nombre)} ${esc(varTxt(it))}`.trim();
+const textoItem = it => it.linea === LINEA_RAPIDA ? '⚡ ' + esc(it.nombre) : `${it.cantidad}× ${esPorTamano(it.linea) ? esc(unoDe(it.linea)) + ' ' : ''}${esc(it.nombre)} ${esc(varTxt(it))}`.trim();
 function renderHist(){
   if (!S.ventas.length){ $('#histBody').innerHTML = '<div class="empty">Todavía no hay ventas registradas.</div>'; return; }
   const grupos = new Map();
@@ -3611,6 +3658,148 @@ function exportarGastos(){
   [...R.gastos].reverse().forEach(g => f.push([g.id, g.fecha, g.categoria, g.descripcion, nombreMedio(g.medio), g.monto, esCompra(g.categoria) ? 'si' : 'no', g.cierreId || '']));
   descargarCsv('frio-intenso-gastos-' + P.archivo + '.csv', f);
 }
+
+/* ================= MODO RÁPIDO =================
+   Una hoja como la de Excel: fecha, hora, lo que fue, pago y valor. Se escribe y se da Enter.
+   Cada fila es una venta normal (entra a la caja, al cierre, al historial y a finanzas), pero con la
+   línea especial "rapido", que NO cuenta en las gráficas de sabores ni descuenta inventario. */
+const RP = { metodo: 'Efectivo' };
+const esRapida = v => v.items.length > 0 && v.items.every(it => it.linea === LINEA_RAPIDA);
+// "13" o "13.5" se leen como miles ($13.000, $13.500); "13000" queda igual
+function leerValorRapido(t){
+  let n = Number(String(t || '').replace(/[$\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+  if (!(n > 0)) return 0;
+  if (n < 1000) n = n * 1000;
+  return Math.round(n);
+}
+const preciosRapidos = () => [...new Set(Object.values(S.tamanos).flat().map(t => t.precio).filter(x => x > 0))].sort((a, b) => a - b).slice(0, 10);
+function renderRapido(){
+  const hoy = keyDia(new Date());
+  if (!S.rpDia || S.rpDia > hoy) S.rpDia = hoy;
+  const esHoy = S.rpDia === hoy;
+  $('#rapTop').innerHTML = (!S.caja ? bannerCaja('anotar ventas') : '') + `<div class="mesas-bar"><h2>Modo rápido</h2>
+    <span class="sub" style="margin:0">Anota lo que fue y el valor. Cuenta en la caja, no en las gráficas.</span></div>`;
+  if (!$('#rpDesc')){
+    $('#rapForm').innerHTML = `<div class="card rp-form">
+      <div class="rp-row">
+        <div class="rp-f rp-desc"><label class="f">Lo que fue</label><input class="in" id="rpDesc" placeholder="Ej: 2 granizados, frappé, cerveza…" autocomplete="off" enterkeyhint="next" maxlength="80"></div>
+        <div class="rp-f rp-val"><label class="f">Valor</label><input class="in" id="rpValor" inputmode="decimal" placeholder="13000" autocomplete="off" enterkeyhint="done"><small id="rpPrev"></small></div>
+      </div>
+      <div class="chips rp-chips" id="rpCats"></div>
+      <div class="chips rp-chips" id="rpPrecios"></div>
+      <div class="rp-row rp-pie">
+        <div class="seg rp-pago" id="rpPago"><button data-rp="Efectivo">Efectivo</button><button data-rp="Transferencia">Transferencia</button></div>
+        <button class="btn" id="rpGuardar">Anotar<span class="rp-enter"> ↵</span></button>
+      </div>
+    </div>`;
+  }
+  $('#rpCats').innerHTML = lineasActivas().map(l => `<button class="chip" data-rc="${esc(l.uno || l.nombre)}">+ ${esc(l.uno || l.nombre)}</button>`).join('');
+  $('#rpPrecios').innerHTML = preciosRapidos().map(n => `<button class="chip" data-rv="${n}">${fmt(n)}</button>`).join('');
+  document.querySelectorAll('#rpPago [data-rp]').forEach(b => b.classList.toggle('on', b.dataset.rp === RP.metodo));
+  const v = leerValorRapido($('#rpValor').value);
+  $('#rpPrev').textContent = $('#rpValor').value.trim() ? (v ? '= ' + fmt(v) : 'Valor no válido') : '';
+
+  // La hoja del día
+  const filas = S.ventas.filter(x => keyDia(new Date(x.fecha)) === S.rpDia && esRapida(x)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const tot = filas.reduce((a, x) => a + x.total, 0), pag = {};
+  filas.forEach(x => Object.entries(pagosDe(x)).forEach(([m, n]) => { pag[m] = (pag[m] || 0) + n; }));
+  const f = fechaDeDia(S.rpDia);
+  $('#rapTabla').innerHTML = `
+    <div class="dia-nav">
+      <button class="icon-btn" data-rpdia="-1" aria-label="Día anterior">‹</button>
+      <b>${esHoy ? 'Hoy · ' : ''}${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()].toLowerCase()}</b>
+      <button class="icon-btn" data-rpdia="1" aria-label="Día siguiente" ${esHoy ? 'disabled' : ''}>›</button>
+    </div>
+    <div class="mini"><div>Efectivo<b>${fmt(pag.Efectivo || 0)}</b></div><div>Transferencia<b>${fmt(pag.Transferencia || 0)}</b></div><div>Total · ${filas.length}<b>${fmt(tot)}</b></div></div>
+    <div class="hoja-wrap"><table class="hoja rp-hoja">
+      <thead><tr><th class="c">#</th><th class="rp-fecha">Fecha</th><th>Hora</th><th>Lo que fue</th><th>Pago</th><th class="r">Valor</th><th class="acc"></th></tr></thead>
+      <tbody>${filas.length ? filas.map((x, i) => { const d = new Date(x.fecha), mt = metodoTxt(x); return `
+        <tr data-rpv="${x.id}">
+          <td class="c">${filas.length - i}</td>
+          <td class="rp-fecha">${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}</td>
+          <td class="rp-hora">${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</td>
+          <td>${esc(x.items.map(it => it.nombre).join(', '))}</td>
+          <td><span class="rp-pg ${/Transfer/.test(mt) && !/Mixto/.test(mt) ? 't' : ''}">${/Mixto/.test(mt) ? 'Mixto' : /Transfer/.test(mt) ? 'Transf.' : 'Efectivo'}</span></td>
+          <td class="r tot">${fmt(x.total)}</td>
+          <td class="acc">${x.cierreId ? `<button class="lock" data-rplock="1" aria-label="En un cierre">${ICON_LOCK}</button>` : `<button class="icon-btn del" data-rpdel="${x.id}" aria-label="Borrar">${ICON_TRASH}</button>`}</td>
+        </tr>`; }).join('') : `<tr><td colspan="7" class="vacio">${esHoy ? 'Todavía no hay nada anotado hoy.' : 'No hubo ventas en modo rápido este día.'}</td></tr>`}</tbody>
+      <tfoot><tr><td class="c"></td><td class="rp-fecha"></td><td></td><td>Total del día</td><td></td><td class="r">${fmt(tot)}</td><td class="acc"></td></tr></tfoot>
+    </table></div>
+    <p class="mesa-hint">Toca una fila para corregirla. Estas ventas suman en la caja, el cierre y finanzas, pero no salen en las gráficas.</p>
+    <div class="credito" style="position:static;text-align:right;margin-top:8px">Created by computer engineer <b>Alejandro Arbelaez</b></div>`;
+}
+async function anotarRapido(){
+  if (!S.caja){ toast('Primero abre la caja'); return abrirCajaSheet(); }
+  const desc = $('#rpDesc').value.trim().replace(/\s+/g, ' ');
+  const valor = leerValorRapido($('#rpValor').value);
+  if (!desc){ $('#rpDesc').focus(); return toast('Escribe lo que fue'); }
+  if (!valor){ $('#rpValor').focus(); return toast('Escribe el valor'); }
+  const item = { productoId: null, nombre: desc, linea: LINEA_RAPIDA, tamanoId: null, oz: null, variante: '', precio: valor, costo: null, cantidad: 1 };
+  const { enNube } = await crearVenta([item], RP.metodo);
+  $('#rpDesc').value = ''; $('#rpValor').value = '';
+  RP.metodo = 'Efectivo';   // cada anotación arranca en efectivo, como en la caja
+  S.rpDia = keyDia(new Date());
+  render();
+  $('#rpDesc').focus();
+  toast(enNube === false ? 'Sin internet: quedó guardado en el celular' : 'Anotado · ' + desc + ' · ' + fmt(valor));
+}
+function editarRapida(id){
+  const v = S.ventas.find(x => x.id === id); if (!v) return;
+  if (v.cierreId) return toast('Esa venta ya está en un cierre de caja. Reabre el cierre para cambiarla');
+  let metodo = /Transfer/.test(v.metodo) && !/Mixto/.test(v.metodo) ? 'Transferencia' : 'Efectivo';
+  openSheet(`<h3>Corregir venta</h3>
+    <label class="f">Lo que fue</label><input class="in" id="reDesc" value="${esc(v.items.map(it => it.nombre).join(', '))}" maxlength="80">
+    <label class="f">Valor</label><input class="in" id="reValor" inputmode="decimal" value="${v.total}">
+    <label class="f">Pago</label><div class="seg rp-pago" id="rePago"><button data-re="Efectivo" class="${metodo === 'Efectivo' ? 'on' : ''}">Efectivo</button><button data-re="Transferencia" class="${metodo === 'Transferencia' ? 'on' : ''}">Transferencia</button></div>
+    <div class="row2"><button class="btn danger" id="reDel">Borrar</button><button class="btn" id="reSave">Guardar</button></div>`);
+  $('#sheet').onclick = async e => {
+    const m = e.target.closest('[data-re]');
+    if (m){ metodo = m.dataset.re; document.querySelectorAll('#rePago [data-re]').forEach(x => x.classList.toggle('on', x === m)); return; }
+    if (e.target.id === 'reDel') return borrarRapida(id);
+    if (e.target.id !== 'reSave') return;
+    const desc = $('#reDesc').value.trim(), valor = leerValorRapido($('#reValor').value);
+    if (!desc) return toast('Escribe lo que fue');
+    if (!valor) return toast('Escribe el valor');
+    v.items = [{ productoId: null, nombre: desc, linea: LINEA_RAPIDA, tamanoId: null, oz: null, variante: '', precio: valor, costo: null, cantidad: 1 }];
+    v.total = valor; v.metodo = metodo;
+    closeSheet(); render();
+    const ok = await guardarVenta(v);
+    toast(ok === false ? 'Sin internet: el cambio quedó en el celular' : 'Venta corregida');
+  };
+}
+async function borrarRapida(id){
+  const v = S.ventas.find(x => x.id === id); if (!v) return;
+  if (v.cierreId) return toast('Esa venta ya está en un cierre de caja. Reabre el cierre para borrarla');
+  if (!await confirmar(`¿Borrar "${v.items.map(it => it.nombre).join(', ')}" de ${fmt(v.total)}?`)) return;
+  closeSheet();
+  S.ventas = S.ventas.filter(x => x.id !== id);
+  Cola.quitar(id);
+  if (!await guardar(DB.deleteVenta(id))) return;
+  render(); toast('Venta borrada');
+}
+$('#rapForm').addEventListener('click', e => {
+  const p = e.target.closest('[data-rp]');
+  if (p){ RP.metodo = p.dataset.rp; document.querySelectorAll('#rpPago [data-rp]').forEach(b => b.classList.toggle('on', b === p)); return; }
+  const c = e.target.closest('[data-rc]');
+  if (c){ const d = $('#rpDesc'), t = d.value.trim(); d.value = t ? t + ' + ' + c.dataset.rc : c.dataset.rc; d.focus(); return; }
+  const v = e.target.closest('[data-rv]');
+  if (v){ $('#rpValor').value = v.dataset.rv; renderRapido(); return; }
+  if (e.target.id === 'rpGuardar') anotarRapido();
+});
+$('#rapForm').addEventListener('input', e => { if (e.target.id === 'rpValor'){ const n = leerValorRapido(e.target.value); $('#rpPrev').textContent = e.target.value.trim() ? (n ? '= ' + fmt(n) : 'Valor no válido') : ''; } });
+$('#rapForm').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (e.target.id === 'rpDesc') return $('#rpValor').focus();
+  if (e.target.id === 'rpValor') return anotarRapido();
+});
+$('#rapTabla').addEventListener('click', e => {
+  const d = e.target.closest('[data-rpdia]');
+  if (d){ const f = fechaDeDia(S.rpDia); f.setDate(f.getDate() + Number(d.dataset.rpdia)); S.rpDia = keyDia(f); return renderRapido(); }
+  if (e.target.closest('[data-rplock]')) return toast('Venta ya cerrada. Reabre ese cierre para cambiarla');
+  const del = e.target.closest('[data-rpdel]'); if (del) return borrarRapida(del.dataset.rpdel);
+  const row = e.target.closest('[data-rpv]'); if (row) return editarRapida(row.dataset.rpv);
+});
 
 /* ================= GASTOS (pestaña propia) =================
    Registro rápido arriba y lo gastado en el día abajo. La caja solo muestra el total
